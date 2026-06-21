@@ -1,0 +1,53 @@
+table dim_Customer
+	lineageTag: 6ac94e73-240b-4eee-9d22-5e62d1e2890c
+
+	column CustomerID
+		dataType: double
+		lineageTag: 56f0c5f0-b4b0-4139-98dd-8634d0001d65
+		summarizeBy: none
+		sourceColumn: CustomerID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column ZipCode
+		dataType: string
+		lineageTag: 22902283-4126-4b8b-986b-377cd7b17602
+		summarizeBy: none
+		sourceColumn: ZipCode
+
+		annotation SummarizationSetBy = Automatic
+
+	column EmailName
+		dataType: string
+		lineageTag: 3535d744-31d2-4eb8-84e0-a62fdb46b7ba
+		summarizeBy: none
+		sourceColumn: EmailName
+
+		annotation SummarizationSetBy = Automatic
+
+	column CustomerDisplayName
+		dataType: string
+		lineageTag: 286ac431-70f2-4e23-b65a-42a0632b3f06
+		summarizeBy: none
+		sourceColumn: CustomerDisplayName
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_Customer-Partition = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("C:\Users\Admin\Downloads\my-dashboard-complete\my-dashboard\data\dim_customer_clean.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.None]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Promoted, {
+						{"CustomerID", type number}, {"ZipCode", type text},
+						{"CustomerDisplayName", type text}
+					}),
+					Renamed = Table.RenameColumns(Typed, {{"Email Name", "EmailName"}}),
+					Final = Table.SelectColumns(Renamed,
+						{"CustomerID","ZipCode","EmailName","CustomerDisplayName"})
+				in
+					Final
+

@@ -1,0 +1,45 @@
+{
+  "name": "VanArsdel Dashboard Theme",
+  "version": "1.0",
+  "dataColors": [
+    "#118DFF",
+    "#12239E",
+    "#E66C37",
+    "#6B007B",
+    "#E044A7",
+    "#744EC2",
+    "#D9B300",
+    "#D64550"
+  ],
+  "good": "#217346",
+  "neutral": "#8E9AAF",
+  "bad": "#C00000",
+  "maximum": "#1A3A5C",
+  "center": "#6BA3BE",
+  "minimum": "#F0F4F8",
+  "null": "#F0F4F8",
+  "background": "#FFFFFF",
+  "foreground": "#252423",
+  "tableAccent": "#118DFF",
+  "visualStyles": {
+    "*": {
+      "*": {
+        "fontFamily": [{ "value": "Segoe UI" }],
+        "fontSize": [{ "value": 10 }],
+        "background": [{ "color": { "solid": { "color": "#FFFFFF" } } }]
+      }
+    },
+    "card": {
+      "*": {
+        "calloutValue": [{ "fontSize": 28, "fontBold": true }],
+        "categoryLabel": [{ "show": true, "fontSize": 11 }]
+      }
+    },
+    "lineChart": {
+      "*": {
+        "lineWidth": [{ "value": 2 }],
+        "markerSize": [{ "value": 4 }]
+      }
+    }
+  }
+}

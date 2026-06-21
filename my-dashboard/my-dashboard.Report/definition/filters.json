@@ -1,0 +1,16 @@
+[
+  {
+    "$schema": "https://powerbi.com/product/schema#advanced",
+    "target": {
+      "table": "fct_Sales",
+      "column": "Units"
+    },
+    "filterType": 0,
+    "operator": "GreaterThan",
+    "value": 0,
+    "displaySettings": {
+      "isHiddenInViewMode": true
+    },
+    "description": "Report-level guard: exclude rows with Units <= 0. All current data has Units=1."
+  }
+]

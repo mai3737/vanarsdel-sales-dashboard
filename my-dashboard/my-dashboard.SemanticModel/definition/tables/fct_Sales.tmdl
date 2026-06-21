@@ -1,0 +1,70 @@
+table fct_Sales
+	lineageTag: 65ae92d9-c36e-48b9-b61e-be462dcc4d79
+
+	column ProductID
+		dataType: double
+		lineageTag: fe48c24c-356d-4927-8c7f-d74fd3bee0b6
+		summarizeBy: none
+		sourceColumn: ProductID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 75693180-43de-4033-9e7c-de32aa4d2683
+		summarizeBy: none
+		sourceColumn: Date
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column CustomerID
+		dataType: double
+		lineageTag: 420e6ec1-44a7-45d6-b736-014d6befb84a
+		summarizeBy: none
+		sourceColumn: CustomerID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column CampaignID
+		dataType: double
+		lineageTag: 4177fdba-67c8-40e0-b0e1-ac2f1a7c0e0d
+		summarizeBy: none
+		sourceColumn: CampaignID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Units
+		dataType: double
+		lineageTag: 87b1fdc2-aabe-4b48-8825-69ed51ce7b29
+		summarizeBy: sum
+		sourceColumn: Units
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fct_Sales-Partition = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("C:\Users\Admin\Downloads\my-dashboard-complete\my-dashboard\data\fact_sales_clean.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.None]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Promoted, {
+						{"ProductID", type number}, {"Date", type date},
+						{"CustomerID", type number}, {"CampaignID", type number},
+						{"Units", type number}
+					}),
+					Final = Table.SelectColumns(Typed,
+						{"ProductID","Date","CustomerID","CampaignID","Units"})
+				in
+					Final
+

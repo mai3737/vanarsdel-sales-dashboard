@@ -1,0 +1,218 @@
+table _Measures
+	lineageTag: 367d9265-df89-43c9-bdd1-039568ae2e76
+
+	measure 'Total Revenue' =
+			VAR VarSalesRevenue =
+				SUMX(
+					fct_Sales,
+					fct_Sales[Units] * RELATED( dim_Product[UnitPrice] )
+				)
+			RETURN
+				IF( ISBLANK( VarSalesRevenue ), BLANK(), VarSalesRevenue )
+		formatString: $ #,##0.00
+		displayFolder: Sales/Core
+		lineageTag: c453f689-0e82-4849-82a2-e24e96942b09
+
+	measure 'Total Units' =
+			VAR VarUnits = SUM( fct_Sales[Units] )
+			RETURN IF( ISBLANK( VarUnits ), BLANK(), VarUnits )
+		formatString: #,##0
+		displayFolder: Sales/Core
+		lineageTag: 79dae5f2-4d71-4e0e-9263-e1fc581f602b
+
+	measure 'Gross Margin' =
+			VAR VarGrossMargin =
+				SUMX(
+					fct_Sales,
+					fct_Sales[Units]
+						* ( RELATED( dim_Product[UnitPrice] )
+						  - RELATED( dim_Product[UnitCost] ) )
+				)
+			RETURN IF( ISBLANK( VarGrossMargin ), BLANK(), VarGrossMargin )
+		formatString: $ #,##0.00
+		displayFolder: Sales/Core
+		lineageTag: 9d87b65b-e539-4fc0-ba4b-5236c5c27aa0
+
+	measure 'Margin %' =
+			VAR VarGrossMargin  = [Gross Margin]
+			VAR VarTotalRevenue = [Total Revenue]
+			RETURN DIVIDE( VarGrossMargin, VarTotalRevenue )
+		formatString: 0.00%
+		displayFolder: Sales/Core
+		lineageTag: 9b9d954b-b22f-436c-8af7-dd5a18481262
+
+	measure 'Revenue PY' = CALCULATE( [Total Revenue], SAMEPERIODLASTYEAR( dim_Date[Date] ) )
+		formatString: $ #,##0.00
+		displayFolder: Sales/Time Intelligence
+		lineageTag: a4450fa9-cc47-4d27-a2ab-165fd8be1c05
+
+	measure 'Revenue YoY %' =
+			VAR VarCurrentRevenue = [Total Revenue]
+			VAR VarPriorRevenue   = [Revenue PY]
+			RETURN
+				IF(
+					ISBLANK( VarPriorRevenue ) || ISBLANK( VarCurrentRevenue ),
+					BLANK(),
+					DIVIDE( VarCurrentRevenue - VarPriorRevenue, VarPriorRevenue )
+				)
+		formatString: +0.00%;-0.00%;0.00%
+		displayFolder: Sales/Time Intelligence
+		lineageTag: 058172b4-cd31-4007-8af0-19c5f720ff6f
+
+	measure 'Margin % Delta pp' =
+			VAR VarMarginCurrent = [Margin %]
+			VAR VarMarginPY =
+				CALCULATE( [Margin %], SAMEPERIODLASTYEAR( dim_Date[Date] ) )
+			RETURN
+				IF(
+					ISBLANK( VarMarginCurrent ) || ISBLANK( VarMarginPY ),
+					BLANK(),
+					VarMarginCurrent - VarMarginPY
+				)
+		displayFolder: Sales/Time Intelligence
+		lineageTag: 4d611faf-f90f-482c-89f5-459ffc69ecea
+
+	measure 'Revenue YTD' =
+			VAR VarRevenueYTD = TOTALYTD( [Total Revenue], dim_Date[Date] )
+			RETURN IF( ISBLANK( VarRevenueYTD ), BLANK(), VarRevenueYTD )
+		formatString: $ #,##0.00
+		displayFolder: Sales/Time Intelligence
+		lineageTag: 88b8a3f8-a181-47ff-84ae-7b3682c831fa
+
+	measure 'Total Units PY' = CALCULATE( [Total Units], SAMEPERIODLASTYEAR( dim_Date[Date] ) )
+		formatString: #,##0
+		displayFolder: Sales/Time Intelligence
+		lineageTag: 7338a5a9-4e60-46de-918c-a6960fa489de
+
+	measure 'Gross Margin PY' = CALCULATE( [Gross Margin], SAMEPERIODLASTYEAR( dim_Date[Date] ) )
+		formatString: $ #,##0.00
+		displayFolder: Sales/Time Intelligence
+		lineageTag: c3dd81bd-27fc-42f3-bd6e-ca5635006847
+
+	measure 'Customer Count' =
+			VAR VarCustomerCount = DISTINCTCOUNT( fct_Sales[CustomerID] )
+			RETURN IF( ISBLANK( VarCustomerCount ), BLANK(), VarCustomerCount )
+		formatString: #,##0
+		displayFolder: Sales/Customer
+		lineageTag: 4c5e6b13-ab82-44c7-9d1e-2f7b796387b6
+
+	measure 'Total Budget' =
+			VAR VarBudget =
+				CALCULATE( SUM( fct_Budget[Revenue] ), fct_Budget[Type] = "Budget" )
+			RETURN IF( ISBLANK( VarBudget ), BLANK(), VarBudget )
+		formatString: $ #,##0.00
+		displayFolder: Budget/Core
+		lineageTag: 27329198-c19d-4d9d-b2f1-5475fbb16eaa
+
+	measure 'Total Forecast' =
+			VAR VarForecast =
+				CALCULATE( SUM( fct_Budget[Revenue] ), fct_Budget[Type] = "Forecast" )
+			RETURN IF( ISBLANK( VarForecast ), BLANK(), VarForecast )
+		formatString: $ #,##0.00
+		displayFolder: Budget/Core
+		lineageTag: 2dcd42b1-53c6-4dff-8256-19fe4555aed5
+
+	measure 'Budget YTD' =
+			VAR VarBudgetYTD = TOTALYTD( [Total Budget], dim_Date[Date] )
+			RETURN IF( ISBLANK( VarBudgetYTD ), BLANK(), VarBudgetYTD )
+		formatString: $ #,##0.00
+		displayFolder: Budget/Time Intelligence
+		lineageTag: 68e9346c-1b97-4fa4-8789-3fcf65e900cf
+
+	measure 'Forecast YTD' =
+			VAR VarForecastYTD = TOTALYTD( [Total Forecast], dim_Date[Date] )
+			RETURN IF( ISBLANK( VarForecastYTD ), BLANK(), VarForecastYTD )
+		formatString: $ #,##0.00
+		displayFolder: Budget/Time Intelligence
+		lineageTag: 7c99fed6-912e-4d9d-b8b8-d803c6cfd652
+
+	measure 'Budget Variance' =
+			VAR VarBudget   = [Total Budget]
+			VAR VarForecast = [Total Forecast]
+			RETURN
+				SWITCH(
+					TRUE(),
+					ISBLANK( VarBudget ) && ISBLANK( VarForecast ), BLANK(),
+					ISBLANK( VarBudget ),   BLANK(),
+					ISBLANK( VarForecast ), BLANK(),
+					VarForecast - VarBudget
+				)
+		formatString: +$ #,##0.00;-$ #,##0.00;$ 0.00
+		displayFolder: Variance
+		lineageTag: 8c074dd8-b6c4-4b65-9a71-e98e364cd2f5
+
+	measure 'Forecast Variance' =
+			VAR VarBudget   = [Total Budget]
+			VAR VarForecast = [Total Forecast]
+			RETURN
+				SWITCH(
+					TRUE(),
+					ISBLANK( VarBudget ) && ISBLANK( VarForecast ), BLANK(),
+					ISBLANK( VarBudget ),   BLANK(),
+					ISBLANK( VarForecast ), BLANK(),
+					VarBudget - VarForecast
+				)
+		formatString: +$ #,##0.00;-$ #,##0.00;$ 0.00
+		displayFolder: Variance
+		lineageTag: 3c79ec08-4df9-4f44-ba9f-16d41c726afe
+
+	measure 'Variance %' = DIVIDE( [Budget Variance], [Total Budget] )
+		formatString: +0.00%;-0.00%;0.00%
+		displayFolder: Variance
+		lineageTag: b1d78c2c-f728-4990-a467-f102402a46c0
+
+	measure 'Revenue Delta Label' =
+			VAR VarYoYPct = [Revenue YoY %]
+			VAR VarArrow  = IF( VarYoYPct >= 0, "▲ +", "▼ " )
+			RETURN
+				IF(
+					ISBLANK( VarYoYPct ),
+					"No prior year data",
+					VarArrow & FORMAT( VarYoYPct, "0.0%" ) & " YoY"
+				)
+		displayFolder: Sales/Visual Support
+		lineageTag: dee05b22-5c15-4baa-baaa-8f5d305d8a7f
+
+	measure 'Variance Card Label' =
+			VAR VarVarianceAmt = [Budget Variance]
+			VAR VarVariancePct = [Variance %]
+			VAR VarSign        = IF( VarVarianceAmt >= 0, "+", "" )
+			RETURN
+				IF(
+					ISBLANK( VarVarianceAmt ),
+					BLANK(),
+					VarSign
+						& FORMAT( VarVarianceAmt, "$#,##0" )
+						& " ("
+						& VarSign
+						& FORMAT( VarVariancePct, "0.00%" )
+						& " vs Budget)"
+				)
+		displayFolder: Sales/Visual Support
+		lineageTag: 5ff36295-40d9-4ee2-97e1-6d24c805932f
+
+	measure 'Revenue YoY % for Chart' =
+			VAR VarYoY = [Revenue YoY %]
+			RETURN IF( ISBLANK( VarYoY ), 0, VarYoY )
+		formatString: +0.00%;-0.00%;0.00%
+		displayFolder: Sales/Visual Support
+		lineageTag: 34792c30-911c-4e7f-8310-fa6bf7b52241
+
+	measure 'Sales Row Count' = COUNTROWS( fct_Sales )
+		formatString: #,##0
+		displayFolder: DQ
+		lineageTag: 76608705-c386-49f0-ad0e-d4e25feb0b61
+
+	measure 'Budget Row Count' = COUNTROWS( fct_Budget )
+		formatString: #,##0
+		displayFolder: DQ
+		lineageTag: 3c4cdf67-bef5-463c-8a50-693405444996
+
+	measure 'Customer Count Display' = SELECTEDVALUE( dim_Customer[CustomerDisplayName], "Multiple Customers" )
+		displayFolder: Display
+		lineageTag: 3a58c95a-c32b-43cd-b27c-e982269516fa
+
+	partition _Measures-Partition = calculated
+		mode: import
+		source = ""
+

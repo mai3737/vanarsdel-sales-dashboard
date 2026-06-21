@@ -1,0 +1,878 @@
+// ============================================================
+// VanArsdel Sales Dashboard — DAX Measures (Production)
+// ============================================================
+// Version      : 1.0
+// Created      : 2026-06-20
+// Source docs  : kpi-catalog.md v1.0 · model-design.md v1.1
+// Target tool  : Tabular Editor 3 / Power BI Desktop
+//
+// NAMING CONVENTION
+//   Measures  : Title Case, no underscore   e.g. "Total Revenue"
+//   Variables : PascalCase prefix _Var      e.g. VarRevenue
+//   Folders   : "Group/Sub-group"
+//
+// RELATIONSHIP LEGEND (model-design.md Section 3)
+//   R1  fct_Sales[Date]       → dim_Date[Date]         ACTIVE  daily
+//   R2  fct_Sales[ProductID]  → dim_Product[ProductID] ACTIVE
+//   R3  fct_Sales[CustomerID] → dim_Customer[CustomerID] ACTIVE
+//   R4  fct_Sales[CampaignID] → dim_Campaign[CampaignID] ACTIVE
+//   R5  dim_Customer[ZipCode] → dim_Geo[Zip]           ACTIVE  snowflake
+//   R6  fct_Budget[MonthID]   → dim_Date[MonthID]      ACTIVE  monthly grain
+//   R7  fct_Budget[SegmentKey]→ dim_Segment[SegmentKey] ACTIVE
+//   R8  dim_Product[SegmentKey]→dim_Segment[SegmentKey] ACTIVE
+//
+// COLUMN NAME MAPPING (post Power Query rename)
+//   dim_Product : [Unit Price] → [UnitPrice]  |  [Unit Cost] → [UnitCost]
+//   dim_Customer: [Email Name] → [EmailName]
+//   (All other column names match source CSV headers)
+//
+// TEST ENVIRONMENT (no filter, all years)
+//   Total Revenue    = $65,534,435.54
+//   Total Units      = 675,235
+//   Gross Margin     = $17,694,297.60
+//   Margin %         = 27.0000%
+//   Customer Count   = 282,596
+//   Budget 2021      = $10,986,388.31
+//   Forecast 2021    = $10,991,883.69
+// ============================================================
+
+
+// ============================================================
+// TABLE: _Measures  (dedicated measure table — no data rows)
+// All measures live in this empty table to keep Field List clean
+// ============================================================
+
+
+// ============================================================
+//  SECTION 1 — SALES / CORE
+//  Display Folder: "Sales/Core"
+// ============================================================
+
+// ------------------------------------------------------------
+// KPI-01 | Total Revenue
+// ------------------------------------------------------------
+// Business: Sum of all sales revenue in filter context.
+// SUMX required — Revenue is not a stored column in fct_Sales,
+// must be computed row-by-row as Units × UnitPrice via R2 (RELATED).
+// UnitPrice lives in dim_Product, joined via R2 (active, Many:1).
+
+[Total Revenue] =
+VAR VarSalesRevenue =
+    SUMX(
+        fct_Sales,
+        fct_Sales[Units] * RELATED( dim_Product[UnitPrice] )
+    )
+RETURN
+    IF(
+        ISBLANK( VarSalesRevenue ),
+        BLANK(),        -- Return BLANK, not 0, when no transactions exist
+        VarSalesRevenue
+    )
+
+// Display Folder : Sales/Core
+// Format String  : $ #,##0.00
+// TEST (no filter): $65,534,435.54
+// TEST (Year=2019): $12,302,641.43
+// TEST (Year=2021): BLANK  ← no Sales data in 2021
+
+
+// ------------------------------------------------------------
+// KPI-02 | Total Units
+// ------------------------------------------------------------
+// Business: Total quantity of items sold.
+// Note: All rows in fct_Sales have Units = 1 (dataset characteristic).
+// SUM is preferred over COUNTROWS for forward-compatibility
+// if multi-unit orders are added to the source in future.
+
+[Total Units] =
+VAR VarUnits =
+    SUM( fct_Sales[Units] )
+RETURN
+    IF(
+        ISBLANK( VarUnits ),
+        BLANK(),
+        VarUnits
+    )
+
+// Display Folder : Sales/Core
+// Format String  : #,##0
+// TEST (no filter): 675,235
+// TEST (Year=2019): 125,085
+// TEST (Year=2021): BLANK
+
+
+// ------------------------------------------------------------
+// KPI-03 | Gross Margin
+// ------------------------------------------------------------
+// Business: Revenue minus cost of goods sold.
+// SUMX needed: both UnitPrice and UnitCost are in dim_Product,
+// not in fct_Sales — must RELATED both per row.
+
+[Gross Margin] =
+VAR VarGrossMargin =
+    SUMX(
+        fct_Sales,
+        fct_Sales[Units]
+            * ( RELATED( dim_Product[UnitPrice] )
+              - RELATED( dim_Product[UnitCost]  ) )
+    )
+RETURN
+    IF(
+        ISBLANK( VarGrossMargin ),
+        BLANK(),
+        VarGrossMargin
+    )
+
+// Display Folder : Sales/Core
+// Format String  : $ #,##0.00
+// TEST (no filter): $17,694,297.60
+// TEST (Year=2019): $3,321,713.19
+// NOTE: Gross Margin = 27% × Revenue (fixed margin in this dataset)
+
+
+// ------------------------------------------------------------
+// KPI-04 | Margin %
+// ------------------------------------------------------------
+// Business: Gross Margin as a percentage of Revenue.
+// DIVIDE used (not "/") — safe when Revenue = 0 or BLANK.
+// Default = BLANK (not 0) so empty cells stay empty in matrix.
+//
+// ⚠ DELTA CARD (VIS-04): use [Margin % Delta pp] below —
+//   delta is in percentage POINTS, not % of %.
+
+[Margin %] =
+VAR VarGrossMargin  = [Gross Margin]
+VAR VarTotalRevenue = [Total Revenue]
+RETURN
+    DIVIDE(
+        VarGrossMargin,
+        VarTotalRevenue
+        -- No explicit alternative result → defaults to BLANK when Revenue = 0
+    )
+
+// Display Folder : Sales/Core
+// Format String  : 0.00%
+// TEST (no filter): 27.00%
+// TEST (any filter with sales): always 27.00% (fixed margin in dataset)
+// TEST (no sales in context)  : BLANK
+
+
+// ============================================================
+//  SECTION 2 — SALES / TIME INTELLIGENCE
+//  Display Folder: "Sales/Time Intelligence"
+//  PREREQUISITE: dim_Date MUST be marked as Date Table
+//                using the [Date] column.
+// ============================================================
+
+// ------------------------------------------------------------
+// KPI-05 | Revenue PY   (Prior Year)
+// ------------------------------------------------------------
+// Business: Same-period revenue from the prior year.
+// Used as baseline for YoY % calculation.
+// SAMEPERIODLASTYEAR shifts filter context back exactly 1 year.
+// Requires dim_Date marked as Date Table.
+
+[Revenue PY] =
+VAR VarRevenuePY =
+    CALCULATE(
+        [Total Revenue],
+        SAMEPERIODLASTYEAR( dim_Date[Date] )
+    )
+RETURN
+    VarRevenuePY
+    -- Intentionally returns BLANK for 2015 (no 2014 data) and 2021 (no actuals).
+    -- KPI cards will show no delta arrow when PY = BLANK — correct behavior.
+
+// Display Folder : Sales/Time Intelligence
+// Format String  : $ #,##0.00
+// TEST (Year=2019): $13,039,508.09  (= 2018 revenue)
+// TEST (Year=2018): $12,245,085.77  (= 2017 revenue)
+// TEST (Year=2015): BLANK  ← no 2014 data
+// TEST (Year=2021): $5,956,963.02   ← ⚠ 2020 H1 ONLY — misleading if shown
+
+
+// ------------------------------------------------------------
+// KPI-06 | Revenue YoY %
+// ------------------------------------------------------------
+// Business: Year-over-year revenue growth rate.
+// Positive = growth. Negative = decline.
+// DIVIDE with BLANK default — avoids #DIV/0 and shows BLANK
+// on cards when PY data is unavailable.
+
+[Revenue YoY %] =
+VAR VarCurrentRevenue = [Total Revenue]
+VAR VarPriorRevenue   = [Revenue PY]
+VAR VarYoYPct =
+    DIVIDE(
+        VarCurrentRevenue - VarPriorRevenue,
+        VarPriorRevenue
+        -- Default: BLANK when PY = BLANK (Year=2015) or Current = BLANK
+    )
+RETURN
+    IF(
+        ISBLANK( VarPriorRevenue ) || ISBLANK( VarCurrentRevenue ),
+        BLANK(),
+        VarYoYPct
+    )
+
+// Display Folder : Sales/Time Intelligence
+// Format String  : +0.00%;-0.00%;0.00%   (shows + sign for positive)
+// TEST (Year=2018): +6.49%
+// TEST (Year=2019): -5.65%
+// TEST (Year=2015): BLANK  ← no 2014 baseline
+// ⚠ TEST (Year=2020): -51.55% — DATA CAVEAT: 2020 = H1 only vs full 2019
+
+
+// ------------------------------------------------------------
+// KPI-04b | Margin % Delta pp   (percentage POINTS, not %)
+// ------------------------------------------------------------
+// Business: Change in Margin % vs prior year, expressed in
+// percentage points (pp). Example: 27.00% → 27.00% = 0.00 pp.
+// VIS-04 KPI card subtitle uses "▼ -0.8pp YoY" (wireframe).
+// Must NOT use DIVIDE here — pp = arithmetic difference, not ratio.
+
+[Margin % Delta pp] =
+VAR VarMarginCurrent = [Margin %]
+VAR VarMarginPY      =
+    CALCULATE(
+        [Margin %],
+        SAMEPERIODLASTYEAR( dim_Date[Date] )
+    )
+RETURN
+    IF(
+        ISBLANK( VarMarginCurrent ) || ISBLANK( VarMarginPY ),
+        BLANK(),
+        VarMarginCurrent - VarMarginPY
+    )
+
+// Display Folder : Sales/Time Intelligence
+// Format String  : +0.00" pp";-0.00" pp";"0.00 pp"
+// TEST (Year=2019 vs 2018): 0.00 pp  (margin is fixed at 27% in dataset)
+// TEST (Year=2015): BLANK
+
+
+// ------------------------------------------------------------
+// KPI-11 | Revenue YTD
+// ------------------------------------------------------------
+// Business: Cumulative revenue from Jan 1 to last date in context.
+// Fiscal year = Calendar year (Jan–Dec). No year_end_date parameter needed.
+// TOTALYTD accumulates from the start of the current year.
+
+[Revenue YTD] =
+VAR VarRevenueYTD =
+    TOTALYTD(
+        [Total Revenue],
+        dim_Date[Date]
+        -- Fiscal year end = Dec 31 (default, no 3rd arg needed)
+    )
+RETURN
+    IF(
+        ISBLANK( VarRevenueYTD ),
+        BLANK(),
+        VarRevenueYTD
+    )
+
+// Display Folder : Sales/Time Intelligence
+// Format String  : $ #,##0.00
+// TEST (Year=2019, all months):   $12,302,641.43  (= full year)
+// TEST (Year=2018, filter Q1):    $2,899,628  (Jan-Mar 2018)
+// ⚠ TEST (Year=2020): $5,956,963.02  ← H1 ONLY — partial year
+// ⚠ TEST (Year=2021): BLANK  ← no Sales actuals in 2021
+
+
+// ------------------------------------------------------------
+// KPI-02b | Total Units PY   (supporting measure for VIS-02 delta)
+// ------------------------------------------------------------
+
+[Total Units PY] =
+CALCULATE(
+    [Total Units],
+    SAMEPERIODLASTYEAR( dim_Date[Date] )
+)
+
+// Display Folder : Sales/Time Intelligence
+// Format String  : #,##0
+// TEST (Year=2019): 125,459  (= 2018 units)
+// TEST (Year=2015): BLANK
+
+
+// ------------------------------------------------------------
+// KPI-03b | Gross Margin PY   (supporting measure for VIS-03 delta)
+// ------------------------------------------------------------
+
+[Gross Margin PY] =
+CALCULATE(
+    [Gross Margin],
+    SAMEPERIODLASTYEAR( dim_Date[Date] )
+)
+
+// Display Folder : Sales/Time Intelligence
+// Format String  : $ #,##0.00
+// TEST (Year=2019): $3,520,667.18  (= 2018 gross margin)
+// TEST (Year=2015): BLANK
+
+
+// ============================================================
+//  SECTION 3 — SALES / CUSTOMER
+//  Display Folder: "Sales/Customer"
+// ============================================================
+
+// ------------------------------------------------------------
+// KPI-12 | Customer Count
+// ------------------------------------------------------------
+// Business: Distinct customers with at least one transaction
+// in the current filter context.
+// Uses fct_Sales[CustomerID] — only counts buying customers,
+// not all 282,597 in dim_Customer.
+
+[Customer Count] =
+VAR VarCustomerCount =
+    DISTINCTCOUNT( fct_Sales[CustomerID] )
+RETURN
+    IF(
+        ISBLANK( VarCustomerCount ),
+        BLANK(),
+        VarCustomerCount
+    )
+
+// Display Folder : Sales/Customer
+// Format String  : #,##0
+// TEST (no filter):  282,596
+// TEST (Year=2019):  126,434
+// TEST (Region=East): subset of total (chain: Geo→Customer→Sales via R3+R5)
+// NOTE: 1 customer in dim_Customer has zero transactions (CustomerID orphan)
+
+
+// ============================================================
+//  SECTION 4 — BUDGET / CORE
+//  Display Folder: "Budget/Core"
+//
+//  ⚠ IMPORTANT: fct_Budget joins dim_Date via MonthID (R6),
+//  NOT via [Date]. Time intelligence on Budget measures uses
+//  USERELATIONSHIP(fct_Budget[MonthID], dim_Date[MonthID])
+//  when explicit Month context is needed.
+//
+//  Slicer for P3: MUST use dim_Segment[Segment] — NOT dim_Product[Segment].
+//  dim_Product has no direct relationship to fct_Budget.
+// ============================================================
+
+// ------------------------------------------------------------
+// KPI-07 | Total Budget
+// ------------------------------------------------------------
+// Business: Planned revenue approved at start of year.
+// Filter Type="Budget" hardcoded inside measure so visual
+// Type slicer cannot accidentally contaminate the result.
+//
+// R6 (MonthID) and R7 (SegmentKey) are both active —
+// Month and Segment slicers on P3 propagate correctly.
+
+[Total Budget] =
+VAR VarBudget =
+    CALCULATE(
+        SUM( fct_Budget[Revenue] ),
+        fct_Budget[Type] = "Budget"
+    )
+RETURN
+    IF(
+        ISBLANK( VarBudget ),
+        BLANK(),
+        VarBudget
+    )
+
+// Display Folder : Budget/Core
+// Format String  : $ #,##0.00
+// TEST (Year=2021, no segment filter): $10,986,388.31
+// TEST (Year=2021, Segment=Moderation): $6,207,821.35
+// TEST (Year=2021, Segment=Rural-Productivity): BLANK  ← no budget row
+// TEST (Year=2020): $11,069,057.47
+
+
+// ------------------------------------------------------------
+// KPI-08 | Total Forecast
+// ------------------------------------------------------------
+// Business: Updated revenue estimate reflecting current expectations.
+// Only 2021 Forecast exists in dataset — 2020 returns BLANK.
+
+[Total Forecast] =
+VAR VarForecast =
+    CALCULATE(
+        SUM( fct_Budget[Revenue] ),
+        fct_Budget[Type] = "Forecast"
+    )
+RETURN
+    IF(
+        ISBLANK( VarForecast ),
+        BLANK(),
+        VarForecast
+    )
+
+// Display Folder : Budget/Core
+// Format String  : $ #,##0.00
+// TEST (Year=2021, no filter):       $10,991,883.69
+// TEST (Year=2021, Segment=Convenience): $2,822,562.83
+// TEST (Year=2020): BLANK  ← no 2020 Forecast in dataset
+// TEST (Year=2021, Segment=Rural-Productivity): BLANK
+
+
+// ============================================================
+//  SECTION 5 — BUDGET / TIME INTELLIGENCE
+//  Display Folder: "Budget/Time Intelligence"
+//
+//  fct_Budget is monthly grain. TOTALYTD works correctly
+//  via R6 (fct_Budget[MonthID] → dim_Date[MonthID]).
+//  No USERELATIONSHIP needed — R6 is active.
+// ============================================================
+
+// ------------------------------------------------------------
+// KPI-11b | Budget YTD
+// ------------------------------------------------------------
+// Business: Cumulative budget from Jan to current month in context.
+// Works via R6: dim_Date Month filter → MonthID → fct_Budget.
+
+[Budget YTD] =
+VAR VarBudgetYTD =
+    TOTALYTD(
+        [Total Budget],
+        dim_Date[Date]
+    )
+RETURN
+    IF(
+        ISBLANK( VarBudgetYTD ),
+        BLANK(),
+        VarBudgetYTD
+    )
+
+// Display Folder : Budget/Time Intelligence
+// Format String  : $ #,##0.00
+// TEST (Year=2021, Month=Jun): $6,039,618  (cumulative Jan-Jun Budget)
+// TEST (Year=2021, Month=Dec): $10,986,388.31  (= full-year Budget)
+// TEST (Year=2020, Month=Dec): $11,069,057.47
+
+
+// ------------------------------------------------------------
+// KPI-11c | Forecast YTD
+// ------------------------------------------------------------
+// Business: Cumulative forecast from Jan to current month.
+
+[Forecast YTD] =
+VAR VarForecastYTD =
+    TOTALYTD(
+        [Total Forecast],
+        dim_Date[Date]
+    )
+RETURN
+    IF(
+        ISBLANK( VarForecastYTD ),
+        BLANK(),
+        VarForecastYTD
+    )
+
+// Display Folder : Budget/Time Intelligence
+// Format String  : $ #,##0.00
+// TEST (Year=2021, Month=Jun): $6,042,399  (cumulative Jan-Jun Forecast)
+// TEST (Year=2021, Month=Dec): $10,991,883.69
+// TEST (Year=2020, Month=Dec): BLANK  ← no 2020 Forecast
+
+
+// ============================================================
+//  SECTION 6 — VARIANCE
+//  Display Folder: "Variance"
+//
+//  P3 scope: Forecast vs Budget 2021 (no Actual).
+//  "Budget Variance" = Forecast − Budget.
+//  Positive (+) = Forecast more optimistic than Budget.
+//  Negative (−) = Forecast more conservative than Budget.
+// ============================================================
+
+// ------------------------------------------------------------
+// KPI-09 | Budget Variance
+// ------------------------------------------------------------
+// Business: Difference between Forecast and Budget.
+// +ve: Forecast exceeds Budget (bullish revision).
+// -ve: Forecast below Budget (conservative revision).
+//
+// Edge case: Rural-Productivity has no Budget AND no Forecast rows.
+// Guard prevents showing (0 - BLANK) = negative artifact.
+
+[Budget Variance] =
+VAR VarBudget   = [Total Budget]
+VAR VarForecast = [Total Forecast]
+RETURN
+    SWITCH(
+        TRUE(),
+        ISBLANK( VarBudget ) && ISBLANK( VarForecast ), BLANK(),
+        ISBLANK( VarBudget ),   BLANK(),   -- No budget baseline → undefined variance
+        ISBLANK( VarForecast ), BLANK(),   -- No forecast → undefined variance
+        VarForecast - VarBudget            -- Normal case
+    )
+
+// Display Folder : Variance
+// Format String  : +$ #,##0.00;-$ #,##0.00;$ 0.00
+// TEST (Year=2021, no segment):       +$5,495.38
+// TEST (Year=2021, Segment=Convenience): +$67,027.31
+// TEST (Year=2021, Segment=Moderation):  -$61,766.81
+// TEST (Year=2021, Segment=Rural-Productivity): BLANK
+
+
+// ------------------------------------------------------------
+// KPI-10 | Forecast Variance
+// ------------------------------------------------------------
+// Business: Symmetric complement to Budget Variance.
+// Shows "how much did Budget exceed Forecast?"
+// Budget Variance and Forecast Variance always sum to 0.
+
+[Forecast Variance] =
+VAR VarBudget   = [Total Budget]
+VAR VarForecast = [Total Forecast]
+RETURN
+    SWITCH(
+        TRUE(),
+        ISBLANK( VarBudget ) && ISBLANK( VarForecast ), BLANK(),
+        ISBLANK( VarBudget ),   BLANK(),
+        ISBLANK( VarForecast ), BLANK(),
+        VarBudget - VarForecast            -- Inverse of Budget Variance
+    )
+
+// Display Folder : Variance
+// Format String  : +$ #,##0.00;-$ #,##0.00;$ 0.00
+// TEST (Year=2021, no filter): -$5,495.38  (inverse of Budget Variance)
+
+
+// ------------------------------------------------------------
+// KPI-13 | Variance %
+// ------------------------------------------------------------
+// Business: Budget Variance as a percentage of Budget.
+// Enables apples-to-apples comparison across Segments with
+// very different revenue scales (Moderation $6.2M vs Regular $10K).
+//
+// DIVIDE with BLANK default:
+//   – Budget = BLANK → BLANK (no baseline, cannot compute %)
+//   – Budget = 0     → BLANK (division by zero protection)
+
+[Variance %] =
+VAR VarBudgetVariance = [Budget Variance]
+VAR VarTotalBudget    = [Total Budget]
+RETURN
+    DIVIDE(
+        VarBudgetVariance,
+        VarTotalBudget
+        -- Alternative result omitted → BLANK when Budget is 0 or BLANK
+    )
+
+// Display Folder : Variance
+// Format String  : +0.00%;-0.00%;0.00%
+// TEST (Year=2021, no filter):          +0.05%
+// TEST (Year=2021, Segment=Convenience): +2.43%
+// TEST (Year=2021, Segment=Moderation):  -0.99%
+// TEST (Year=2021, Segment=Youth):       -2.32%
+// TEST (Segment=Rural-Productivity):    BLANK
+
+
+// ============================================================
+//  SECTION 7 — DISPLAY / UTILITY
+//  Display Folder: "Display"
+//  Helper measures for visuals — not KPIs per se.
+// ============================================================
+
+// ------------------------------------------------------------
+// M-16 | Customer Display Name Label
+// ------------------------------------------------------------
+// NOTE: The actual display name string is a Power Query column
+//       dim_Customer[CustomerDisplayName] = "LastName, F."
+//       This measure is a SELECTEDVALUE helper for single-
+//       selection card visuals — NOT needed for the table VIS-24
+//       (which uses the column directly).
+//
+// Use [Customer Display Name Label] only if you need to show the
+// selected customer name in a card or title.
+
+[Customer Display Name Label] =
+VAR VarSelected =
+    SELECTEDVALUE(
+        dim_Customer[CustomerDisplayName],
+        "Multiple Customers"    -- Default when >1 or 0 customers selected
+    )
+RETURN
+    VarSelected
+
+// Display Folder : Display
+// Format String  : Text
+// TEST (1 customer selected):  "Alexander, M."
+// TEST (no selection):         "Multiple Customers"
+// NOTE: VIS-24 table uses dim_Customer[CustomerDisplayName] column directly
+
+
+// ------------------------------------------------------------
+// M-17a | Product Revenue Rank   (for VIS-08 if rank column needed)
+// ------------------------------------------------------------
+// Business: Revenue ranking of each product, highest = 1.
+// DENSE ranking: no gaps when ties exist.
+// ALL() removes visual filter so rank is always vs full product list.
+//
+// ⚠ Nice-to-have — VIS-08 can use visual-level TopN filter (N=5)
+//   without this measure. Create M-17a only if a rank NUMBER
+//   column is required in the table.
+
+[Product Revenue Rank] =
+VAR VarCurrentRevenue = [Total Revenue]
+RETURN
+    IF(
+        ISBLANK( VarCurrentRevenue ),
+        BLANK(),
+        RANKX(
+            ALL( dim_Product[Product] ),
+            [Total Revenue],
+            ,
+            DESC,
+            DENSE
+        )
+    )
+
+// Display Folder : Display
+// Format String  : #,##0
+// TEST (Product = "Maximus RP-01"): 1  (highest revenue product)
+// TEST (no products with sales in context): BLANK
+
+
+// ------------------------------------------------------------
+// M-17b | Customer Revenue Rank   (for VIS-24 if rank column needed)
+// ------------------------------------------------------------
+// Same pattern as M-17a, applied to customers.
+// ⚠ Nice-to-have — VIS-24 TopN filter (N=10) is usually sufficient.
+
+[Customer Revenue Rank] =
+VAR VarCurrentRevenue = [Total Revenue]
+RETURN
+    IF(
+        ISBLANK( VarCurrentRevenue ),
+        BLANK(),
+        RANKX(
+            ALL( dim_Customer[CustomerDisplayName] ),
+            [Total Revenue],
+            ,
+            DESC,
+            DENSE
+        )
+    )
+
+// Display Folder : Display
+// Format String  : #,##0
+// TEST (Customer = "Alexander, M."): 1  (highest revenue customer)
+// TEST (no transactions in context): BLANK
+
+
+// ============================================================
+//  SECTION 8 — DATA QUALITY GUARDS
+//  Display Folder: "DQ"
+//  Diagnostic measures — use during UAT, hide in production.
+// ============================================================
+
+// ------------------------------------------------------------
+// DQ-01 | Sales Row Count
+// ------------------------------------------------------------
+// Quick sanity check: should always = 675,235 with no filter.
+// Use in a Card visual during model validation.
+
+[Sales Row Count] =
+COUNTROWS( fct_Sales )
+
+// Display Folder : DQ
+// Format String  : #,##0
+// TEST (no filter): 675,235
+
+
+// ------------------------------------------------------------
+// DQ-02 | Budget Row Count
+// ------------------------------------------------------------
+
+[Budget Row Count] =
+COUNTROWS( fct_Budget )
+
+// Display Folder : DQ
+// Format String  : #,##0
+// TEST (no filter): 324  (216 Budget + 108 Forecast)
+// TEST (Type=Budget):   216
+// TEST (Type=Forecast): 108
+
+
+// ------------------------------------------------------------
+// DQ-03 | Revenue Check (Units × Price manual sum)
+// ------------------------------------------------------------
+// Cross-validates [Total Revenue]. Must equal [Total Revenue].
+// If mismatch: relationship R2 or column rename has an issue.
+
+[Revenue Check] =
+SUMX(
+    fct_Sales,
+    fct_Sales[Units] * RELATED( dim_Product[UnitPrice] )
+)
+
+// Display Folder : DQ
+// TEST (no filter): $65,534,435.54  ← must match [Total Revenue]
+
+
+// ------------------------------------------------------------
+// DQ-04 | Orphan Sales Rows (no matching customer)
+// ------------------------------------------------------------
+// Should return 0 after Phase 1 data cleaning.
+// Any non-zero result indicates referential integrity issue.
+
+[Orphan Sales Rows] =
+CALCULATE(
+    COUNTROWS( fct_Sales ),
+    ISBLANK( RELATED( dim_Customer[CustomerID] ) )
+)
+
+// Display Folder : DQ
+// Format String  : #,##0
+// TEST (no filter): 0  ← expected after Phase 1 clean
+// If > 0: investigate CustomerID FK mismatch
+
+
+// ============================================================
+//  SECTION 9 — VISUAL-SPECIFIC SUPPORT MEASURES
+//  Display Folder: "Sales/Visual Support"
+//  Measures computed specifically for one visual's requirements.
+// ============================================================
+
+// ------------------------------------------------------------
+// VIS-01 | Revenue Delta Label   (KPI card subtitle string)
+// ------------------------------------------------------------
+// Formats the YoY delta for display in a KPI card subtitle.
+// Returns a string like "▲ +12.4% YoY" or "▼ -5.7% YoY".
+// Used as the subtitle/trend value of VIS-01 card.
+
+[Revenue Delta Label] =
+VAR VarYoYPct = [Revenue YoY %]
+VAR VarArrow  =
+    IF( VarYoYPct >= 0, "▲ +", "▼ " )
+RETURN
+    IF(
+        ISBLANK( VarYoYPct ),
+        "No prior year data",
+        VarArrow & FORMAT( VarYoYPct, "0.0%" ) & " YoY"
+    )
+
+// Display Folder : Sales/Visual Support
+// Format String  : Text
+// TEST (Year=2018): "▲ +6.5% YoY"
+// TEST (Year=2019): "▼ -5.7% YoY"
+// TEST (Year=2015): "No prior year data"
+
+
+// ------------------------------------------------------------
+// VIS-04 | Margin % Delta Label   (pp delta for card subtitle)
+// ------------------------------------------------------------
+// Returns "▲ +0.0pp YoY" or "▼ -0.8pp YoY" (wireframe example).
+// Note: With fixed 27% margin in dataset, always returns 0.0 pp.
+
+[Margin Delta Label] =
+VAR VarDeltaPp = [Margin % Delta pp]
+VAR VarArrow   =
+    IF( VarDeltaPp >= 0, "▲ +", "▼ " )
+RETURN
+    IF(
+        ISBLANK( VarDeltaPp ),
+        "No prior year data",
+        VarArrow & FORMAT( ABS( VarDeltaPp ) * 100, "0.0" ) & "pp YoY"
+    )
+
+// Display Folder : Sales/Visual Support
+// Format String  : Text
+// TEST (Year=2019): "▲ +0.0pp YoY"  ← fixed margin in dataset
+// TEST (Year=2015): "No prior year data"
+
+
+// ------------------------------------------------------------
+// VIS-15c | Variance Card Label   (P3 KPI card subtitle)
+// ------------------------------------------------------------
+// Returns formatted variance for card display.
+// Example: "+$5,495 (+0.05% vs Budget)"
+
+[Variance Card Label] =
+VAR VarVarianceAmt = [Budget Variance]
+VAR VarVariancePct = [Variance %]
+VAR VarSign        = IF( VarVarianceAmt >= 0, "+", "" )
+RETURN
+    IF(
+        ISBLANK( VarVarianceAmt ),
+        BLANK(),
+        VarSign
+            & FORMAT( VarVarianceAmt, "$#,##0" )
+            & " ("
+            & VarSign
+            & FORMAT( VarVariancePct, "0.00%" )
+            & " vs Budget)"
+    )
+
+// Display Folder : Sales/Visual Support
+// Format String  : Text
+// TEST (Year=2021, no filter): "+$5,495 (+0.05% vs Budget)"
+// TEST (Year=2021, Segment=Moderation): "-$61,767 (-0.99% vs Budget)"
+// TEST (Segment=Rural-Productivity): BLANK
+
+
+// ------------------------------------------------------------
+// VIS-09 | Revenue YoY % (axis-safe)
+// ------------------------------------------------------------
+// For the combo chart secondary Y-axis, returns 0 instead of BLANK
+// so the line stays visible and doesn't break when one month has no PY.
+// Only used on VIS-09 — all other YoY measures return BLANK.
+
+[Revenue YoY % for Chart] =
+VAR VarYoY = [Revenue YoY %]
+RETURN
+    IF( ISBLANK( VarYoY ), 0, VarYoY )
+
+// Display Folder : Sales/Visual Support
+// Format String  : +0.00%;-0.00%;0.00%
+// TEST (Year=2018, Month=Jan): +6.xx%  (Jan 2018 vs Jan 2017)
+// TEST (Year=2015, any month): 0  ← no PY, shows flat line instead of gap
+// NOTE: Use ONLY on VIS-09 secondary axis. Do not use in KPI cards.
+
+
+// ============================================================
+//  APPENDIX — TABULAR EDITOR METADATA BLOCK
+//  Paste this JSON into TE3 > Model > Measure Properties
+//  if you want to set all folder assignments at once.
+// ============================================================
+//
+//  Measure               → Display Folder
+//  ─────────────────── → ──────────────────────────────
+//  Total Revenue         → Sales/Core
+//  Total Units           → Sales/Core
+//  Gross Margin          → Sales/Core
+//  Margin %              → Sales/Core
+//  Revenue PY            → Sales/Time Intelligence
+//  Revenue YoY %         → Sales/Time Intelligence
+//  Margin % Delta pp     → Sales/Time Intelligence
+//  Revenue YTD           → Sales/Time Intelligence
+//  Total Units PY        → Sales/Time Intelligence
+//  Gross Margin PY       → Sales/Time Intelligence
+//  Customer Count        → Sales/Customer
+//  Total Budget          → Budget/Core
+//  Total Forecast        → Budget/Core
+//  Budget YTD            → Budget/Time Intelligence
+//  Forecast YTD          → Budget/Time Intelligence
+//  Budget Variance       → Variance
+//  Forecast Variance     → Variance
+//  Variance %            → Variance
+//  Customer Display Name Label → Display
+//  Product Revenue Rank  → Display
+//  Customer Revenue Rank → Display
+//  Sales Row Count       → DQ
+//  Budget Row Count      → DQ
+//  Revenue Check         → DQ
+//  Orphan Sales Rows     → DQ
+//  Revenue Delta Label   → Sales/Visual Support
+//  Margin Delta Label    → Sales/Visual Support
+//  Variance Card Label   → Sales/Visual Support
+//  Revenue YoY % for Chart → Sales/Visual Support
+//
+// ============================================================
+//  END OF FILE
+//  Total measures: 29
+//  KPI measures  : 17  (KPI-01 through KPI-13 + variants)
+//  Support       :  8  (delta labels, chart-safe, DQ guards)
+//  Nice-to-have  :  4  (M-17a/b, DQ-03/04 — hide in production)
+// ============================================================

@@ -1,0 +1,71 @@
+table fct_Budget
+	lineageTag: 5c88ca3b-18ee-4a53-b0d0-c03163347e84
+
+	column Type
+		dataType: string
+		lineageTag: 18fc7c8e-3b3e-412d-8e0e-bcbb78e7a76d
+		summarizeBy: none
+		sourceColumn: Type
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year
+		dataType: double
+		lineageTag: aa5219df-7a97-49bc-a01a-124af3640802
+		summarizeBy: none
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column MonthID
+		dataType: double
+		lineageTag: 758ef870-5a8f-4428-b508-4c201fe6dccd
+		summarizeBy: count
+		sourceColumn: MonthID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column SegmentKey
+		dataType: double
+		lineageTag: 7cbaa129-e638-4617-a9bf-9930483d8e32
+		summarizeBy: none
+		sourceColumn: SegmentKey
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Revenue
+		dataType: double
+		lineageTag: 7a05c037-df0e-4df5-9d63-6ee4c45419ab
+		summarizeBy: sum
+		sourceColumn: Revenue
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition fct_Budget-Partition = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("C:\Users\Admin\Downloads\my-dashboard-complete\my-dashboard\data\fact_budget_forecast_clean.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.None]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Promoted, {
+						{"Type", type text}, {"Year", type number},
+						{"MonthID", type number}, {"SegmentKey", type number},
+						{"Revenue", type number}
+					}),
+					Final = Table.SelectColumns(Typed,
+						{"Type","Year","MonthID","SegmentKey","Revenue"})
+				in
+					Final
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

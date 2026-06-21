@@ -1,0 +1,39 @@
+relationship 11a79627-17c1-400c-8299-8c020429be79
+	joinOnDateBehavior: datePartOnly
+	fromColumn: dim_Date.Date
+	toColumn: LocalDateTable_701a1abc-ade8-407a-b006-f9e69b1c614c.Date
+
+relationship AutoDetected_26ec7295-f6a7-46e7-8ed0-6ee1838d0bb2
+	fromColumn: fct_Sales.CampaignID
+	toColumn: dim_Campaign.CampaignID
+
+relationship AutoDetected_305b7459-90d6-4e26-966c-d4ba456fb223
+	fromColumn: fct_Sales.CustomerID
+	toColumn: dim_Customer.CustomerID
+
+relationship AutoDetected_ee895fa8-3530-4c50-b602-836b03bc1453
+	fromColumn: fct_Sales.ProductID
+	toColumn: dim_Product.ProductID
+
+relationship AutoDetected_34be0373-40f4-410f-81ad-999bcab3b34d
+	fromColumn: dim_Product.SegmentKey
+	toColumn: dim_Segment.SegmentKey
+
+relationship AutoDetected_0ad2fe30-1605-45a9-8e3f-cccbea5fc5a9
+	fromColumn: fct_Budget.SegmentKey
+	toColumn: dim_Segment.SegmentKey
+
+relationship AutoDetected_9fca1b91-ba4f-4dd8-9869-504bf270a3f2
+	fromColumn: dim_Customer.ZipCode
+	toColumn: dim_Geo.Zip
+
+relationship 7580d7ea-75f8-b283-5317-64deeca2ea41
+	fromColumn: fct_Sales.Date
+	toColumn: dim_Date.Date
+
+relationship f5178a5e-2823-fc97-a995-2a3f4bace15a
+	crossFilteringBehavior: bothDirections
+	toCardinality: many
+	fromColumn: dim_Date.Year
+	toColumn: fct_Budget.Year
+

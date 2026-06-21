@@ -1,0 +1,5 @@
+role 'All Data'
+	modelPermission: readRefresh
+
+	annotation PBI_Id = 102765e48dc54a11a7047dd91d274b91
+

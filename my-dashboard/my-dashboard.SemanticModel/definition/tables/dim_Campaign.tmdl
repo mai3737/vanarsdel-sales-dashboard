@@ -1,0 +1,56 @@
+table dim_Campaign
+	lineageTag: 6527a428-5a95-4002-8ccb-348aecbc29d1
+
+	column CampaignID
+		dataType: double
+		lineageTag: ebe3e32a-3707-4f5d-81c8-9eab89e7e69d
+		summarizeBy: none
+		sourceColumn: CampaignID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column TrafficChannel
+		dataType: string
+		lineageTag: 380c7aa5-7d96-49e0-8858-326173e10063
+		summarizeBy: none
+		sourceColumn: TrafficChannel
+
+		annotation SummarizationSetBy = Automatic
+
+	column Device
+		dataType: string
+		lineageTag: 08b781f0-480f-4513-8f9b-c3e2143f28f3
+		summarizeBy: none
+		sourceColumn: Device
+
+		annotation SummarizationSetBy = Automatic
+
+	column DeviceGroup
+		dataType: string
+		lineageTag: 30f4f03f-2ff6-4488-97a5-1ac4789fb9a0
+		summarizeBy: none
+		sourceColumn: DeviceGroup
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_Campaign-Partition = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("C:\Users\Admin\Downloads\my-dashboard-complete\my-dashboard\data\dim_campaign_clean.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.None]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Promoted, {
+						{"CampaignID", type number}, {"TrafficChannel", type text},
+						{"Device", type text}, {"DeviceGroup", type text}
+					}),
+					Final = Table.SelectColumns(Typed,
+						{"CampaignID","TrafficChannel","Device","DeviceGroup"})
+				in
+					Final
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

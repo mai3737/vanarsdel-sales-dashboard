@@ -1,0 +1,131 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 399.76559058368053,
+        "y": 184.87183438059535
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 1388.3785910146137,
+            "y": 487.84955037784357
+          },
+          "nodeIndex": "_Measures",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 1
+        },
+        {
+          "location": {
+            "x": 994.35169041907352,
+            "y": 521.92700397595445
+          },
+          "nodeIndex": "dim_Campaign",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 337.02400887867441,
+            "y": 766.17756830557528
+          },
+          "nodeIndex": "dim_Customer",
+          "size": {
+            "height": 176,
+            "width": 234
+          },
+          "zIndex": 3
+        },
+        {
+          "location": {
+            "x": 698.14743700572092,
+            "y": 0
+          },
+          "nodeIndex": "dim_Date",
+          "nodeLineageTag": "133bd84f-eea9-4101-a240-fd73828e6a0a",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 4
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 925.69910075568714
+          },
+          "nodeIndex": "dim_Geo",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 5
+        },
+        {
+          "location": {
+            "x": 255.07867920792296,
+            "y": 414.8650181035448
+          },
+          "nodeIndex": "dim_Product",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 6
+        },
+        {
+          "location": {
+            "x": 422.599134841812,
+            "y": 209.89713264397813
+          },
+          "nodeIndex": "dim_Segment",
+          "size": {
+            "height": 152,
+            "width": 234
+          },
+          "zIndex": 7
+        },
+        {
+          "location": {
+            "x": 868.82256400356266,
+            "y": 270.51731589373458
+          },
+          "nodeIndex": "fct_Budget",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 8
+        },
+        {
+          "location": {
+            "x": 583.53641013388187,
+            "y": 414.10300912816763
+          },
+          "nodeIndex": "fct_Sales",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 9
+        }
+      ],
+      "name": "All tables",
+      "zoomValue": 56.447393005378053,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "All tables",
+  "defaultDiagram": "All tables"
+}

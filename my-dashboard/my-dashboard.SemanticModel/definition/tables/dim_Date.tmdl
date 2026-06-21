@@ -1,0 +1,93 @@
+table dim_Date
+	lineageTag: 133bd84f-eea9-4101-a240-fd73828e6a0a
+
+	column Date
+		dataType: dateTime
+		formatString: Long Date
+		lineageTag: 34cc48de-f161-4522-82fe-e703eeae474f
+		summarizeBy: none
+		sourceColumn: Date
+
+		variation Variation
+			isDefault
+			relationship: 11a79627-17c1-400c-8299-8c020429be79
+			defaultHierarchy: LocalDateTable_701a1abc-ade8-407a-b006-f9e69b1c614c.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column MonthNo
+		dataType: int64
+		formatString: 0
+		lineageTag: 50a2ef65-784b-4af5-a8d1-9a1150d82a8d
+		summarizeBy: sum
+		sourceColumn: MonthNo
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthName
+		dataType: string
+		lineageTag: 8fa809b6-1c97-4e4f-bcea-ba96958e05eb
+		summarizeBy: none
+		sourceColumn: MonthName
+
+		annotation SummarizationSetBy = Automatic
+
+	column MonthID
+		dataType: int64
+		formatString: 0
+		lineageTag: 1220ab45-0429-4be8-a688-8f02374f2a83
+		summarizeBy: count
+		sourceColumn: MonthID
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		dataType: string
+		lineageTag: dd947ccc-fe2c-41b2-b37e-23c0a9bbb78a
+		summarizeBy: none
+		sourceColumn: Month
+
+		annotation SummarizationSetBy = Automatic
+
+	column Quarter
+		dataType: string
+		lineageTag: a95d8c16-4c0e-4620-b454-1c8aa9462d8e
+		summarizeBy: none
+		sourceColumn: Quarter
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year
+		dataType: int64
+		formatString: 0
+		lineageTag: 502c464e-8cc9-45d7-ab2a-137abcb64b75
+		summarizeBy: none
+		sourceColumn: Year
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_Date-Partition = m
+		mode: import
+		source =
+				let
+					FilePath = "C:\Users\Admin\Downloads\my-dashboard-complete\my-dashboard\data\dim_date_clean.csv",
+					Source = Csv.Document(File.Contents(FilePath),
+						[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.None]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Promoted, {
+						{"Date", type date}, {"MonthNo", Int64.Type},
+						{"MonthName", type text}, {"MonthID", Int64.Type},
+						{"Month", type text}, {"Quarter", type text},
+						{"Year", Int64.Type}
+					}),
+					Final = Table.SelectColumns(Typed,
+						{"Date","MonthNo","MonthName","MonthID","Month","Quarter","Year"})
+				in
+					Final
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

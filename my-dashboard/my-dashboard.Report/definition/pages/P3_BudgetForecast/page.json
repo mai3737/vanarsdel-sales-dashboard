@@ -1,0 +1,17 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/page/2.1.0/schema.json",
+  "name": "P3_BudgetForecast",
+  "displayName": "Budget vs Forecast 2021",
+  "displayOption": "FitToPage",
+  "height": 720,
+  "width": 1280,
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "3f42a688427c9c028dd6",
+        "type": "Passthrough",
+        "howCreated": "User"
+      }
+    ]
+  }
+}

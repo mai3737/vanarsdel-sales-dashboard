@@ -1,0 +1,28 @@
+model Model
+	culture: en-US
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation PBI_QueryOrder = ["dim_Campaign","dim_Customer","dim_Date","dim_Geo","dim_Product","dim_Segment","fct_Budget","fct_Sales"]
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_ProTooling = ["DevMode"]
+
+ref table dim_Campaign
+ref table dim_Customer
+ref table dim_Date
+ref table dim_Geo
+ref table dim_Product
+ref table dim_Segment
+ref table fct_Budget
+ref table fct_Sales
+ref table _Measures
+ref table DateTableTemplate_21830d8d-7780-43d6-a7b0-ebfc82eab118
+ref table LocalDateTable_701a1abc-ade8-407a-b006-f9e69b1c614c
+
+ref role 'All Data'
+

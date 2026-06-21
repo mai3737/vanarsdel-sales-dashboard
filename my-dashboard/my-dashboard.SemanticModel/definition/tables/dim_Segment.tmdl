@@ -1,0 +1,46 @@
+table dim_Segment
+	lineageTag: 49ee49ac-a7d0-4579-8858-1f56314f5608
+
+	column SegmentKey
+		dataType: double
+		lineageTag: 262a39d5-8d24-47c2-bb9a-a6ad2dd9f5b5
+		summarizeBy: none
+		sourceColumn: SegmentKey
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Category
+		dataType: string
+		lineageTag: b847e3c0-7d81-4b14-803f-8083accab541
+		summarizeBy: none
+		sourceColumn: Category
+
+		annotation SummarizationSetBy = Automatic
+
+	column Segment
+		dataType: string
+		lineageTag: b89387d9-df71-4966-8f5e-e46bb6229edf
+		summarizeBy: none
+		sourceColumn: Segment
+
+		annotation SummarizationSetBy = Automatic
+
+	partition dim_Segment-Partition = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("C:\Users\Admin\Downloads\my-dashboard-complete\my-dashboard\data\dim_segment.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.None]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Promoted, {
+						{"SegmentKey", type number}, {"Category", type text},
+						{"Segment", type text}
+					})
+				in
+					Typed
+
+	annotation PBI_NavigationStepName = Navigation
+
+	annotation PBI_ResultType = Table
+

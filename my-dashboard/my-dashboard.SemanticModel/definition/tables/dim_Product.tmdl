@@ -1,0 +1,105 @@
+table dim_Product
+	lineageTag: f28a47b2-6404-4acf-ac67-e5bcc31ef4ce
+
+	column ProductID
+		dataType: double
+		lineageTag: 4d33eaeb-a8a1-4142-97bf-abadd3b69008
+		summarizeBy: none
+		sourceColumn: ProductID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Product
+		dataType: string
+		lineageTag: e85c171f-5de7-42f4-9ab7-a597fec00c3a
+		summarizeBy: none
+		sourceColumn: Product
+
+		annotation SummarizationSetBy = Automatic
+
+	column Category
+		dataType: string
+		lineageTag: 2641354f-b2fa-41fb-a745-9be5dafbcadc
+		summarizeBy: none
+		sourceColumn: Category
+
+		annotation SummarizationSetBy = Automatic
+
+	column Segment
+		dataType: string
+		lineageTag: 360bc522-56d8-4909-8d10-138323521f3e
+		summarizeBy: none
+		sourceColumn: Segment
+
+		annotation SummarizationSetBy = Automatic
+
+	column ManufacturerID
+		dataType: double
+		lineageTag: fa8e623e-af9b-42a9-8498-642f8d854442
+		summarizeBy: count
+		sourceColumn: ManufacturerID
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column Manufacturer
+		dataType: string
+		lineageTag: 9ab9cfa2-1a93-4822-95af-3b4a48ab9044
+		summarizeBy: none
+		sourceColumn: Manufacturer
+
+		annotation SummarizationSetBy = Automatic
+
+	column UnitCost
+		dataType: double
+		lineageTag: 468e14f7-62d0-4c11-aa41-a5c9a797e327
+		summarizeBy: sum
+		sourceColumn: UnitCost
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column UnitPrice
+		dataType: double
+		lineageTag: b56d4e9f-43d0-45fc-a754-a4d4aa2db6c0
+		summarizeBy: sum
+		sourceColumn: UnitPrice
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column SegmentKey
+		dataType: double
+		lineageTag: 39f80175-1de3-47a3-b7d2-d250d74b2069
+		summarizeBy: none
+		sourceColumn: SegmentKey
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition dim_Product-Partition = m
+		mode: import
+		source =
+				let
+					Source = Csv.Document(File.Contents("C:\Users\Admin\Downloads\my-dashboard-complete\my-dashboard\data\dim_product_clean.csv"),[Delimiter=",", Encoding=65001, QuoteStyle=QuoteStyle.None]),
+					Promoted = Table.PromoteHeaders(Source, [PromoteAllScalars=true]),
+					Typed = Table.TransformColumnTypes(Promoted, {
+						{"ProductID", type number}, {"Product", type text},
+						{"Category", type text}, {"Segment", type text},
+						{"ManufacturerID", type number}, {"Manufacturer", type text},
+						{"SegmentKey", type number}
+					}),
+					Renamed = Table.RenameColumns(Typed,
+						{{"Unit Cost", "UnitCost"}, {"Unit Price", "UnitPrice"}}),
+					TypedPrices = Table.TransformColumnTypes(Renamed, {
+						{"UnitCost", type number}, {"UnitPrice", type number}
+					})
+				in
+					TypedPrices
+
